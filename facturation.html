@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pizzeria Francesco — Facturation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Lato:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #1a1208;
+      --bg-card: #231a0e;
+      --bg-card-2: #2b1f10;
+      --border: rgba(210,140,60,0.13);
+      --border-hover: rgba(210,140,60,0.28);
+      --accent: #c8793a;
+      --accent-light: rgba(200,121,58,0.15);
+      --accent-green: #7aab6e;
+      --accent-green-bg: rgba(122,171,110,0.14);
+      --accent-red: #c05a4a;
+      --accent-red-bg: rgba(192,90,74,0.14);
+      --text-primary: #f0e6d3;
+      --text-secondary: rgba(240,230,211,0.45);
+      --text-muted: rgba(240,230,211,0.28);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text-primary); font-family: 'Lato', sans-serif; min-height: 100vh; }
+    body::before {
+      content: ''; position: fixed; top: 0; left: 0; right: 0; height: 320px;
+      background: radial-gradient(ellipse at 50% -40%, rgba(200,100,40,0.18) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    .app { max-width: 560px; margin: 0 auto; padding: 60px 16px 120px; position: relative; z-index: 1; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0 24px; position: sticky; top: 60px;
+      background: linear-gradient(to bottom, var(--bg) 75%, transparent); z-index: 10;
+    }
+    .logo-wrap { display: flex; flex-direction: column; line-height: 1; }
+    .logo-sub { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+    .logo { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 3px; color: var(--text-primary); }
+
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 2.5px; color: var(--text-secondary); margin-bottom: 12px; padding-left: 2px; }
+
+    /* Add form */
+    .add-section { margin-bottom: 20px; }
+    .add-toggle {
+      width: 100%; padding: 13px; background: var(--accent-light);
+      border: 1px solid rgba(200,121,58,0.35); border-radius: 14px; color: var(--accent);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.2s; letter-spacing: 1px; text-transform: uppercase;
+    }
+    .add-toggle:hover { background: rgba(200,121,58,0.22); }
+    .add-form {
+      display: none; flex-direction: column; gap: 10px; margin-top: 10px;
+      background: var(--bg-card); border: 0.5px solid var(--border); border-radius: 16px; padding: 16px;
+    }
+    .add-form.open { display: flex; }
+    .form-row { display: flex; gap: 10px; }
+    .add-form input {
+      background: rgba(240,230,211,0.05); border: 0.5px solid rgba(240,230,211,0.12);
+      border-radius: 10px; padding: 12px 14px; color: var(--text-primary);
+      font-size: 15px; font-family: 'Lato', sans-serif; outline: none; transition: border-color 0.2s; width: 100%;
+    }
+    .add-form input::placeholder { color: var(--text-muted); }
+    .add-form input:focus { border-color: rgba(200,121,58,0.45); }
+    .input-price { max-width: 130px; }
+    .btn-submit {
+      padding: 13px; background: var(--accent); border: none; border-radius: 12px;
+      color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+      letter-spacing: 1px; text-transform: uppercase; transition: opacity 0.2s;
+    }
+    .btn-submit:hover { opacity: 0.85; }
+
+    /* Product grid */
+    .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+
+    .product-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px 14px 16px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      position: relative; overflow: hidden; user-select: none;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .product-card:hover { border-color: var(--border-hover); background: var(--bg-card-2); }
+    .product-card:active { transform: scale(0.97); }
+    .product-card.selected {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(200,121,58,0.13), rgba(200,121,58,0.06));
+    }
+    .card-delete {
+      position: absolute; top: 8px; left: 8px;
+      width: 22px; height: 22px; border-radius: 50%; border: none;
+      background: transparent; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: background 0.2s, color 0.2s; opacity: 0;
+    }
+    .product-card:hover .card-delete { opacity: 1; }
+    .card-delete:hover { background: var(--accent-red-bg); color: var(--accent-red); }
+    .badge {
+      position: absolute; top: 8px; right: 8px;
+      background: var(--accent); color: #fff;
+      font-size: 11px; font-weight: 700; border-radius: 20px;
+      width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+      opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.2s;
+    }
+    .product-card.selected .badge { opacity: 1; transform: scale(1); }
+    .product-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: var(--accent-light); display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    .product-card.selected .product-icon { background: rgba(200,121,58,0.28); }
+    .product-icon svg { color: var(--accent); }
+    .product-name { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; color: var(--text-primary); line-height: 1.3; }
+    .product-price { font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+    .qty-control {
+      display: flex; align-items: center;
+      background: rgba(240,230,211,0.05); border: 0.5px solid rgba(240,230,211,0.12);
+      border-radius: 10px; overflow: hidden; height: 34px; width: 100%;
+      opacity: 0; max-height: 0; transition: opacity 0.2s, max-height 0.2s; pointer-events: none;
+    }
+    .product-card.selected .qty-control { opacity: 1; max-height: 40px; pointer-events: auto; }
+    .qty-btn {
+      width: 34px; height: 34px; border: none; background: transparent;
+      color: var(--text-secondary); font-size: 18px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: color 0.15s, background 0.15s; flex-shrink: 0;
+    }
+    .qty-btn:hover { color: var(--text-primary); background: rgba(240,230,211,0.08); }
+    .qty-btn:active { transform: scale(0.9); }
+    .qty-value { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+    /* Cart panel */
+    .cart-panel {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 560px; padding: 0 16px 16px; z-index: 20;
+    }
+    .cart-body { overflow: hidden; max-height: 0; transition: max-height 0.3s ease; }
+    .cart-panel.open .cart-body { max-height: 400px; }
+    .cart-body-inner {
+      background: var(--bg-card-2); border: 0.5px solid var(--border-hover);
+      border-radius: 16px 16px 0 0; padding: 14px 20px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .cart-items { display: flex; flex-direction: column; gap: 6px; max-height: 130px; overflow-y: auto; }
+    .cart-items:empty::after { content: 'Aucun article sélectionné'; font-size: 13px; color: var(--text-muted); font-style: italic; }
+    .cart-line { display: flex; justify-content: space-between; align-items: center; font-size: 13px; animation: fadeIn 0.2s ease; }
+    .cart-line-name { color: var(--text-secondary); }
+    .cart-line-price { font-weight: 700; color: var(--accent); }
+    .cart-divider { height: 0.5px; background: var(--border); }
+    .cart-actions { display: flex; gap: 10px; }
+    .btn-reset {
+      padding: 13px 20px; background: var(--accent-red-bg);
+      border: 0.5px solid rgba(192,90,74,0.35); border-radius: 13px;
+      color: var(--accent-red); font-size: 13px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+      transition: background 0.2s; display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+    }
+    .btn-reset:hover { background: rgba(192,90,74,0.24); }
+    .btn-encaisser {
+      flex: 1; padding: 14px; background: var(--accent); border: none; border-radius: 13px; color: #fff;
+      font-size: 14px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+      cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-encaisser:hover { opacity: 0.88; }
+    .btn-encaisser:active { transform: scale(0.98); }
+    .btn-encaisser:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Cart bar (always visible) */
+    .cart-bar {
+      background: var(--bg-card-2); border: 0.5px solid var(--border-hover);
+      border-radius: 0; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; transition: background 0.2s; gap: 12px;
+    }
+    .cart-panel.open .cart-bar { border-radius: 0; }
+    .cart-bar:hover { background: #332415; }
+    .cart-bar-left { display: flex; align-items: center; gap: 10px; }
+    .cart-bar-label { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--text-secondary); }
+    .cart-count { background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; border-radius: 20px; padding: 2px 8px; display: none; }
+    .cart-count.visible { display: inline-block; }
+    .cart-bar-total { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 1px; color: var(--accent); }
+    .cart-bar-chevron { color: var(--text-muted); transition: transform 0.25s; flex-shrink: 0; }
+    .cart-panel.open .cart-bar-chevron { transform: rotate(180deg); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: var(--bg-card-2); border: 0.5px solid var(--border-hover);
+      color: var(--text-primary); padding: 11px 20px; border-radius: 30px;
+      font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s, transform 0.25s;
+      z-index: 100; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── Navigation ── */
+    .nav-bar {
+      position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 560px;
+      display: flex; background: var(--bg-card-2);
+      border-bottom: 0.5px solid var(--border-hover);
+      z-index: 30; padding: 0;
+    }
+    .nav-btn {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 5px; padding: 10px 0 14px;
+      background: none; border: none; cursor: pointer;
+      color: var(--text-secondary); font-size: 10px; font-weight: 700;
+      letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-btn:hover, .nav-btn.active { color: var(--accent); }
+    .nav-btn img { width: 22px; height: 22px; object-fit: contain; opacity: 0.5; transition: opacity 0.2s; }
+    .nav-btn:hover img, .nav-btn.active img { opacity: 1; }
+    .nav-btn svg { opacity: 0.5; transition: opacity 0.2s; }
+    .nav-btn:hover svg, .nav-btn.active svg { opacity: 1; color: var(--accent); }
+
+    /* Confirmation overlay */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(10,7,3,0.82); z-index: 50; align-items: center; justify-content: center; }
+    .overlay.open { display: flex; }
+    .confirm-box { background: var(--bg-card-2); border: 0.5px solid var(--border-hover); border-radius: 20px; padding: 32px 24px; width: 300px; text-align: center; }
+    .confirm-icon { width: 56px; height: 56px; background: var(--accent-green-bg); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+    .confirm-title { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 2px; margin-bottom: 6px; }
+    .confirm-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+    .confirm-amount { font-family: 'Bebas Neue', sans-serif; font-size: 40px; color: var(--accent); letter-spacing: 2px; margin: 10px 0 20px; }
+    .confirm-items { font-size: 12px; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.8; }
+    .btn-close-confirm { width: 100%; padding: 14px; background: var(--accent); border: none; border-radius: 13px; color: #fff; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: opacity 0.2s; }
+    .btn-close-confirm:hover { opacity: 0.85; }
+
+    /* Lock button */
+    .btn-lock {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 16px; border-radius: 12px; border: 1px solid rgba(200,121,58,0.35);
+      background: var(--accent-light); color: var(--accent);
+      font-size: 13px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer;
+      transition: background 0.2s; text-transform: uppercase;
+    }
+    .btn-lock:hover { background: rgba(200,121,58,0.25); }
+    .btn-lock.unlocked { border-color: rgba(122,171,110,0.4); background: rgba(122,171,110,0.12); color: var(--accent-green); }
+
+    /* Sync bar */
+    .sync-bar {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--text-secondary);
+      margin-bottom: 16px; padding-left: 2px;
+    }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .sync-dot.ok { background: var(--accent-green); }
+    .sync-dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+    .sync-dot.error { background: var(--accent-red); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* PIN modal */
+    .pin-box {
+      background: var(--bg-card-2); border: 0.5px solid var(--border-hover);
+      border-radius: 20px; padding: 28px 24px; width: 300px; text-align: center;
+    }
+    .pin-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; margin-bottom: 6px; }
+    .pin-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; }
+    .pin-dots { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-hover); background: transparent; transition: background 0.15s; }
+    .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+    .pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .pin-btn {
+      padding: 14px; background: rgba(240,230,211,0.05); border: 0.5px solid var(--border);
+      border-radius: 12px; color: var(--text-primary); font-size: 20px; font-weight: 700;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .pin-btn:hover { background: rgba(240,230,211,0.1); }
+    .pin-btn:active { transform: scale(0.95); }
+    .pin-error { color: var(--accent-red); font-size: 13px; margin-top: 12px; height: 18px; }
+    .pin-cancel { margin-top: 14px; background: none; border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
+    .pin-cancel:hover { color: var(--text-primary); }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="logo-wrap">
+      <span class="logo-sub">Pizzeria Francesco</span>
+      <span class="logo">Facturation</span>
+    </div>
+    <button class="btn-lock" id="lock-btn" onclick="handleLock()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="lock-icon"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <span id="lock-label">Modifier</span>
+    </button>
+  </header>
+  <div class="sync-bar">
+    <div class="sync-dot loading" id="sync-dot"></div>
+    <span id="sync-label">Chargement du catalogue…</span>
+  </div>
+
+  <div class="add-section">
+    <button class="add-toggle" onclick="toggleForm()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Ajouter un article
+    </button>
+    <div class="add-form" id="add-form">
+      <div class="form-row">
+        <input type="text" id="new-name" placeholder="Nom de l'article" />
+        <input type="number" id="new-price" class="input-price" placeholder="Prix $" min="0" step="0.5" />
+      </div>
+      <button class="btn-submit" onclick="addArticle()">Ajouter</button>
+    </div>
+  </div>
+
+  <p class="section-title">Articles</p>
+  <div class="product-grid" id="product-grid"></div>
+</div>
+
+<div class="cart-panel" id="cart-panel">
+  <div class="cart-body" id="cart-body">
+    <div class="cart-body-inner">
+      <div class="cart-items" id="cart-items"></div>
+      <div class="cart-divider"></div>
+      <div class="cart-actions">
+        <button class="btn-reset" onclick="resetCart()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.85"/></svg>
+          Reset
+        </button>
+        <button class="btn-encaisser" id="btn-encaisser" onclick="encaisser()" disabled>Encaisser</button>
+      </div>
+    </div>
+  </div>
+  <div class="cart-bar" onclick="toggleCart()">
+    <div class="cart-bar-left">
+      <span class="cart-bar-label">Panier</span>
+      <span class="cart-count" id="cart-count"></span>
+    </div>
+    <span class="cart-bar-total" id="cart-total">$0</span>
+    <svg class="cart-bar-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="18 15 12 9 6 15"/>
+    </svg>
+  </div>
+</div>
+
+<div class="overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-icon">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7aab6e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="confirm-title">Encaissé !</div>
+    <div class="confirm-sub">Montant total</div>
+    <div class="confirm-amount" id="confirm-amount"></div>
+    <div class="confirm-items" id="confirm-items"></div>
+    <button class="btn-close-confirm" onclick="closeConfirm()">Nouvelle commande</button>
+  </div>
+</div>
+
+<!-- PIN modal -->
+<div class="overlay" id="pin-overlay">
+  <div class="pin-box">
+    <div class="pin-title">Code PIN</div>
+    <div class="pin-sub">Entrez votre PIN pour modifier le catalogue</div>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="pinKey('1')">1</button>
+      <button class="pin-btn" onclick="pinKey('2')">2</button>
+      <button class="pin-btn" onclick="pinKey('3')">3</button>
+      <button class="pin-btn" onclick="pinKey('4')">4</button>
+      <button class="pin-btn" onclick="pinKey('5')">5</button>
+      <button class="pin-btn" onclick="pinKey('6')">6</button>
+      <button class="pin-btn" onclick="pinKey('7')">7</button>
+      <button class="pin-btn" onclick="pinKey('8')">8</button>
+      <button class="pin-btn" onclick="pinKey('9')">9</button>
+      <button class="pin-btn" onclick="pinKey('del')" style="font-size:15px">⌫</button>
+      <button class="pin-btn" onclick="pinKey('0')">0</button>
+      <button class="pin-btn" onclick="pinKey('ok')" style="font-size:15px; color:var(--accent-green)">OK</button>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+    <button class="pin-cancel" onclick="closePin()">Annuler</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ── Barre de navigation ── -->
+<nav class="nav-bar">
+  <a class="nav-btn" href="index.html">
+    <!-- REMPLACE l'image ci-dessous par ton icône .png pour "Stock" -->
+    <!-- <img src="icone-stock.png" alt="Stock" /> -->
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    Stock
+  </a>
+  <a class="nav-btn active" href="facturation.html">
+    <!-- REMPLACE l'image ci-dessous par ton icône .png pour "Facturation" -->
+    <!-- <img src="icone-facturation.png" alt="Facturation" /> -->
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    Facturation
+  </a>
+</nav>
+
+<script>
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxdXmTVjp1AbIY53ffKYYdxwb8e9m1TbvFtfPFWkoIFa3REM7npgkn5pgyF8ZdAouITnQ/exec';
+  const PIN = '8345';
+
+  let catalogue = [];
+  let unlocked = false;
+  let pinEntry = '';
+  let pinPendingAction = null; // fonction à exécuter après PIN validé
+  const cart = {};
+  let cartOpen = false;
+
+  // ── Icônes par article ────────────────────────────────────────────────
+  const ARTICLE_ICONS = {
+    'PIZZA': 'Icone/pizza.png',
+    'PIZZA MARGHERITA': 'Icone/pizza.png',
+    'SPRUNK': 'Icone/soda.png',
+    'SPRUNK LITE': 'Icone/soda-lite.png',
+  };
+
+  function getArticleIcon(name) {
+    const file = ARTICLE_ICONS[name.toUpperCase()];
+    if (file) return `<img src="${file}" alt="${name}" width="36" height="36" style="object-fit:contain;" onerror="this.style.display='none'"/>`;
+    return `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 22h20L12 2z"/><line x1="12" y1="2" x2="12" y2="22"/><path d="M4.5 16.5h15"/></svg>`;
+  }
+
+  function fmtPrice(n) {
+    if (Number.isInteger(n) || n === Math.floor(n)) return '$' + Math.round(n);
+    return '$' + parseFloat(n.toFixed(2));
+  }
+
+  // ── Sync Google Sheet ─────────────────────────────────────────────────
+  function setSyncState(state, msg) {
+    const dot = document.getElementById('sync-dot');
+    const lbl = document.getElementById('sync-label');
+    if (!dot || !lbl) return;
+    dot.className = 'sync-dot ' + state;
+    lbl.textContent = msg;
+  }
+
+  async function loadFromSheet() {
+    setSyncState('loading', 'Chargement du catalogue…');
+    try {
+      const res = await fetch(SCRIPT_URL + '?sheet=Facturation&t=' + Date.now());
+      const raw = await res.json();
+      catalogue = raw
+        .filter(r => r[0] && String(r[0]).trim() !== '')
+        .map((r, i) => ({ id: i + 1, name: String(r[0]).toUpperCase(), price: parseFloat(r[1]) || 0 }));
+      setSyncState('ok', 'Synchronisé · ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}));
+      renderGrid();
+      renderCart();
+    } catch(e) {
+      setSyncState('error', 'Erreur de connexion');
+      renderGrid();
+    }
+  }
+
+  async function saveToSheet() {
+    setSyncState('loading', 'Sauvegarde…');
+    const data = catalogue.map(p => [p.name, p.price]);
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ sheet: 'Facturation', data })
+      });
+      setSyncState('ok', 'Sauvegardé · ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}));
+    } catch(e) {
+      setSyncState('error', 'Erreur sauvegarde');
+    }
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────
+  function renderGrid() {
+    const grid = document.getElementById('product-grid');
+    if (catalogue.length === 0) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 0;color:var(--text-secondary);font-size:14px;">Chargement…</div>';
+      return;
+    }
+    grid.innerHTML = catalogue.map(p => `
+      <div class="product-card ${cart[p.id] ? 'selected' : ''}" id="card-${p.id}" onclick="toggleItem(${p.id}, event)">
+        ${unlocked ? `<button class="card-delete" onclick="deleteArticle(${p.id}, event)">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>` : ''}
+        <div class="badge" id="badge-${p.id}">${cart[p.id] || ''}
+        </div>
+        <div class="product-icon">${getArticleIcon(p.name)}</div>
+        <div class="product-name">${p.name}</div>
+        <div class="product-price">${fmtPrice(p.price)}</div>
+        <div class="qty-control" onclick="event.stopPropagation()">
+          <button class="qty-btn" onclick="changeQty(${p.id}, -1)">−</button>
+          <span class="qty-value" id="qty-val-${p.id}">${cart[p.id] || 1}</span>
+          <button class="qty-btn" onclick="changeQty(${p.id}, +1)">+</button>
+        </div>
+      </div>
+    `).join('');
+    adjustPadding();
+  }
+
+  function toggleItem(id) {
+    if (cart[id]) delete cart[id]; else cart[id] = 1;
+    updateCard(id);
+    renderCart();
+  }
+
+  function changeQty(id, delta) {
+    if (!cart[id]) return;
+    cart[id] = Math.max(1, cart[id] + delta);
+    updateCard(id);
+    renderCart();
+  }
+
+  function updateCard(id) {
+    const card = document.getElementById('card-' + id);
+    const badge = document.getElementById('badge-' + id);
+    const qtyVal = document.getElementById('qty-val-' + id);
+    if (!card) return;
+    if (cart[id]) {
+      card.classList.add('selected');
+      badge.textContent = cart[id];
+      if (qtyVal) qtyVal.textContent = cart[id];
+    } else {
+      card.classList.remove('selected');
+      badge.textContent = '';
+    }
+  }
+
+  function renderCart() {
+    const items = document.getElementById('cart-items');
+    const totalEl = document.getElementById('cart-total');
+    const countEl = document.getElementById('cart-count');
+    const btnEncaisser = document.getElementById('btn-encaisser');
+
+    const lines = Object.entries(cart)
+      .filter(([id, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const p = catalogue.find(x => x.id == id);
+        if (!p) return null;
+        return { p, qty, sub: p.price * qty };
+      }).filter(Boolean);
+
+    const total = lines.reduce((s, l) => s + l.sub, 0);
+    const totalCount = lines.reduce((s, l) => s + l.qty, 0);
+
+    totalEl.textContent = fmtPrice(total);
+    btnEncaisser.disabled = lines.length === 0;
+
+    if (totalCount > 0) { countEl.textContent = totalCount; countEl.classList.add('visible'); }
+    else { countEl.classList.remove('visible'); }
+
+    items.innerHTML = lines.length === 0 ? '' : lines.map(({ p, qty, sub }) => `
+      <div class="cart-line">
+        <span class="cart-line-name">${p.name} × ${qty}</span>
+        <span class="cart-line-price">${fmtPrice(sub)}</span>
+      </div>
+    `).join('');
+  }
+
+  function toggleCart() {
+    cartOpen = !cartOpen;
+    document.getElementById('cart-panel').classList.toggle('open', cartOpen);
+    adjustPadding();
+  }
+
+  function adjustPadding() {
+    requestAnimationFrame(() => {
+      const h = document.getElementById('cart-panel').offsetHeight;
+      document.getElementById('app').style.paddingBottom = (h + 20) + 'px';
+    });
+  }
+
+  // ── PIN ───────────────────────────────────────────────────────────────
+  function requirePin(action) {
+    if (unlocked) { action(); return; }
+    pinPendingAction = action;
+    pinEntry = '';
+    updatePinDots();
+    document.getElementById('pin-error').textContent = '';
+    document.getElementById('pin-overlay').classList.add('open');
+  }
+
+  function closePin() {
+    document.getElementById('pin-overlay').classList.remove('open');
+    pinEntry = '';
+    pinPendingAction = null;
+  }
+
+  function pinKey(k) {
+    if (k === 'del') { pinEntry = pinEntry.slice(0, -1); updatePinDots(); return; }
+    if (k === 'ok') { checkPin(); return; }
+    if (pinEntry.length < 4) { pinEntry += k; updatePinDots(); }
+    if (pinEntry.length === 4) setTimeout(checkPin, 120);
+  }
+
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById('pd' + i).classList.toggle('filled', i < pinEntry.length);
+    }
+  }
+
+  function checkPin() {
+    if (pinEntry === PIN) {
+      unlocked = true;
+      closePin();
+      updateLockUI();
+      renderGrid();
+      if (pinPendingAction) { pinPendingAction(); pinPendingAction = null; }
+      toast('Déverrouillé ✓');
+    } else {
+      document.getElementById('pin-error').textContent = 'Code incorrect, réessayez.';
+      pinEntry = '';
+      updatePinDots();
+    }
+  }
+
+  function updateLockUI() {
+    const btn = document.getElementById('lock-btn');
+    const lbl = document.getElementById('lock-label');
+    const icon = document.getElementById('lock-icon');
+    if (!btn) return;
+    if (unlocked) {
+      btn.classList.add('unlocked');
+      lbl.textContent = 'Verrouiller';
+      icon.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'
+    } else {
+      btn.classList.remove('unlocked');
+      lbl.textContent = 'Modifier';
+      icon.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+    }
+  }
+
+  function handleLock() {
+    if (unlocked) {
+      unlocked = false;
+      updateLockUI();
+      renderGrid();
+      toast('Mode lecture seule');
+    } else {
+      requirePin(() => {});
+    }
+  }
+
+  // ── Formulaire ajout article ──────────────────────────────────────────
+  function toggleForm() {
+    requirePin(() => {
+      const f = document.getElementById('add-form');
+      f.classList.toggle('open');
+      if (f.classList.contains('open')) document.getElementById('new-name').focus();
+    });
+  }
+
+  function addArticle() {
+    if (!unlocked) return;
+    const name = document.getElementById('new-name').value.trim().toUpperCase();
+    const price = parseFloat(document.getElementById('new-price').value);
+    if (!name) { toast("Entrez un nom d'article"); return; }
+    if (isNaN(price) || price < 0) { toast('Entrez un prix valide'); return; }
+    const maxId = catalogue.length ? Math.max(...catalogue.map(p => p.id)) : 0;
+    catalogue.push({ id: maxId + 1, name, price });
+    saveToSheet();
+    renderGrid();
+    document.getElementById('new-name').value = '';
+    document.getElementById('new-price').value = '';
+    document.getElementById('add-form').classList.remove('open');
+    toast(name + ' ajouté !');
+  }
+
+  function deleteArticle(id, e) {
+    e.stopPropagation();
+    if (!unlocked) return;
+    const p = catalogue.find(x => x.id === id);
+    if (!p) return;
+    catalogue = catalogue.filter(x => x.id !== id);
+    delete cart[id];
+    saveToSheet();
+    renderGrid();
+    renderCart();
+    toast(p.name + ' supprimé');
+  }
+
+  function resetCart() {
+    Object.keys(cart).forEach(id => delete cart[id]);
+    renderGrid();
+    renderCart();
+    toast('Panier réinitialisé');
+  }
+
+  function encaisser() {
+    const lines = Object.entries(cart)
+      .filter(([id, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const p = catalogue.find(x => x.id == id);
+        return { p, qty, sub: p.price * qty };
+      });
+    if (!lines.length) return;
+    const total = lines.reduce((s, l) => s + l.sub, 0);
+    document.getElementById('confirm-amount').textContent = fmtPrice(total);
+    document.getElementById('confirm-items').innerHTML = lines
+      .map(({ p, qty, sub }) => `${p.name} × ${qty} — ${fmtPrice(sub)}`).join('<br>');
+    document.getElementById('confirm-overlay').classList.add('open');
+  }
+
+  function closeConfirm() {
+    document.getElementById('confirm-overlay').classList.remove('open');
+    resetCart();
+    if (cartOpen) toggleCart();
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.getElementById('add-form').classList.contains('open')) addArticle();
+  });
+
+  loadFromSheet();
+  setInterval(() => loadFromSheet(), 30000);
+  adjustPadding();
+  window.addEventListener('resize', adjustPadding);
+</script>
+</body>
+</html>
